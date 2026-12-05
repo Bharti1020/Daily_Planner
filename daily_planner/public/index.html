@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Planner</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1f2937;--mute:#6b7280;--line:#e5e7eb;--brand:#2563eb;
+--work:#fdab3d;--stuck:#df2f4a;--done:#00c875}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1d2026;--ink:#e8eaed;--mute:#9aa0a6;--line:#2c3038}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:6px;padding:9px 16px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.hidden{display:none!important}
+.err{color:var(--stuck);min-height:1.2em;font-size:.9rem}
+
+/* login */
+#auth{min-height:100vh;display:grid;place-items:center;padding:20px}
+.auth-box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px;width:100%;max-width:380px}
+.auth-box h1{margin:0 0 4px;font-size:1.6rem}
+.auth-box p{color:var(--mute);margin:0 0 20px}
+.auth-box label{display:block;margin:12px 0 4px;font-size:.85rem;color:var(--mute)}
+.auth-box .btn{width:100%;margin-top:16px}
+.switch{background:none;border:0;color:var(--brand);cursor:pointer;margin-top:14px;padding:0}
+
+/* app */
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 28px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:1.4rem}
+main{padding:24px 28px;max-width:1150px;margin:auto}
+.newlist{display:flex;gap:8px;margin-bottom:24px;max-width:520px}
+.group{background:var(--card);border-radius:8px;border:1px solid var(--line);margin-bottom:28px;overflow:hidden;border-left:6px solid var(--brand)}
+.ghead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+.ghead h2{margin:0;color:var(--brand);font-size:1.15rem}
+.ghead small{color:var(--mute);margin-left:10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:820px}
+th,td{padding:10px 12px;border-top:1px solid var(--line);text-align:left;font-size:.92rem}
+th{color:var(--mute);font-weight:600}
+td.done-date{text-decoration:line-through;color:var(--mute)}
+button.pill{border:0;cursor:pointer;font-weight:500}
+.pill{display:inline-block;color:#fff;padding:4px 12px;border-radius:4px;min-width:112px;text-align:center}
+.pill.n{background:#a1a7b3}.pill.w{background:var(--work)}.pill.s{background:var(--stuck)}.pill.d{background:var(--done)}
+.range{background:var(--brand);color:#fff;border-radius:99px;padding:3px 12px;white-space:nowrap;font-size:.85rem}
+.overdue{color:var(--stuck);font-weight:600}
+.msg{min-width:200px}
+.msgin{border:1px solid transparent;background:transparent;padding:6px 8px}
+.msgin:hover,.msgin:focus{border-color:var(--line);background:var(--card)}
+#menu{position:absolute;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.18);display:grid;gap:6px}
+#menu button{border:0;color:#fff;border-radius:4px;padding:8px 14px;cursor:pointer;min-width:140px}
+.icon{background:none;border:0;cursor:pointer;color:var(--mute);padding:4px 6px}
+.icon:hover{color:var(--ink)}
+.addrow{padding:12px 16px;border-top:1px solid var(--line)}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+
+/* dialog */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:24px;width:min(480px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.grid label{font-size:.82rem;color:var(--mute);display:block;margin-bottom:3px}
+.span2{grid-column:span 2}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN / REGISTER (shown first) -->
+<section id="auth">
+  <form class="auth-box" id="authForm">
+    <h1 id="authTitle">Log in</h1>
+    <p>Plan your day and track every task.</p>
+    <div id="nameWrap" class="hidden"><label for="name">Name</label><input id="name" autocomplete="name"></div>
+    <label for="email">Email</label><input id="email" type="email" required autocomplete="email">
+    <label for="password">Password</label><input id="password" type="password" required minlength="6" autocomplete="current-password">
+    <div class="err" id="authErr" role="alert"></div>
+    <button class="btn" id="authBtn">Log in</button>
+    <button type="button" class="switch" id="switchMode">New here? Create an account</button>
+  </form>
+</section>
+
+<!-- PLANNER -->
+<section id="planner" class="hidden">
+  <header>
+    <h1>Daily Planner</h1>
+    <div><span id="who" style="margin-right:12px;color:var(--mute)"></span><button class="btn ghost" id="logout">Log out</button></div>
+  </header>
+  <main>
+    <form class="newlist" id="listForm">
+      <input id="listTitle" placeholder="New task list, e.g. To-Do List 22/11/2026" required>
+      <button class="btn">Create list</button>
+    </form>
+    <div class="err" id="pageErr" role="alert"></div>
+    <div id="lists"></div>
+  </main>
+</section>
+
+<!-- TASK DIALOG -->
+<dialog id="taskDlg">
+  <form id="taskForm">
+    <h3 id="dlgTitle">Add task</h3>
+    <div class="grid">
+      <div><label for="tName">Task</label><input id="tName" required></div>
+      <div><label for="tDue">Due date</label><input id="tDue" type="date" required></div>
+      <div><label for="tStart">Valid from (timeline start)</label><input id="tStart" type="date" required></div>
+      <div><label for="tEnd">Valid until (timeline end)</label><input id="tEnd" type="date" required></div>
+    </div>
+    <div class="err" id="dlgErr" role="alert"></div>
+    <div class="actions"><button type="button" class="btn ghost" id="cancel">Cancel</button><button class="btn">Save task</button></div>
+  </form>
+</dialog>
+
+<div id="menu" class="hidden" role="menu"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let token = localStorage.getItem("token"), mode = "login", lists = [], ctx = {};
+
+async function api(url, method = "GET", body) {
+  const res = await fetch(url, {
+    method, headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
+    body: body && JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (res.status === 401 && token) logout();
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (d) => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const today = () => new Date().toISOString().slice(0, 10);
+
+/* ---- auth ---- */
+$("#switchMode").onclick = () => {
+  mode = mode === "login" ? "register" : "login";
+  const reg = mode === "register";
+  $("#authTitle").textContent = $("#authBtn").textContent = reg ? "Create account" : "Log in";
+  $("#nameWrap").classList.toggle("hidden", !reg);
+  $("#switchMode").textContent = reg ? "Have an account? Log in" : "New here? Create an account";
+  $("#authErr").textContent = "";
+};
+$("#authForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const d = await api("/api/" + mode, "POST", { name: $("#name").value, email: $("#email").value, password: $("#password").value });
+    token = d.token; localStorage.setItem("token", token); localStorage.setItem("name", d.name); start();
+  } catch (err) { $("#authErr").textContent = err.message; }
+};
+function logout() { localStorage.clear(); token = null; $("#planner").classList.add("hidden"); $("#auth").classList.remove("hidden"); }
+$("#logout").onclick = logout;
+
+/* ---- planner ---- */
+async function start() {
+  $("#auth").classList.add("hidden"); $("#planner").classList.remove("hidden");
+  $("#who").textContent = localStorage.getItem("name") || "";
+  await refresh();
+}
+async function refresh() { lists = await api("/api/lists"); render(); }
+
+function render() {
+  const box = $("#lists");
+  if (!lists.length) { box.innerHTML = '<div class="empty">No lists yet. Create one above to start adding daily tasks.</div>'; return; }
+  box.innerHTML = lists.map((l) => `
+    <div class="group">
+      <div class="ghead"><div><h2 style="display:inline">${esc(l.title)}</h2><small>${l.tasks.length} tasks</small></div>
+        <button class="icon" data-act="delList" data-l="${l.id}" aria-label="Delete list">🗑 Delete list</button></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Task</th><th>Status</th><th>Due date</th><th>Timeline (valid)</th><th>Message to owner</th><th></th></tr></thead>
+        <tbody>${l.tasks.map((t) => {
+          const cls = { "Not started": "n", "Working on it": "w", Stuck: "s", Done: "d" }[t.status] || "n";
+          const late = t.status !== "Done" && t.dueDate < today();
+          return `<tr><td>${esc(t.name)}</td>
+            <td><button class="pill ${cls}" data-act="status" data-l="${l.id}" data-t="${t.id}" aria-haspopup="true">${t.status}</button></td>
+            <td class="${t.status === "Done" ? "done-date" : late ? "overdue" : ""}">${fmt(t.dueDate)}${late ? " (overdue)" : ""}</td>
+            <td><span class="range">${fmt(t.startDate)} - ${fmt(t.endDate)}</span></td>
+            <td class="msg"><input class="msgin" data-l="${l.id}" data-t="${t.id}" value="${esc(t.message)}" placeholder="Add message" maxlength="500" aria-label="Message to owner"></td>
+            <td style="white-space:nowrap"><button class="icon" data-act="edit" data-l="${l.id}" data-t="${t.id}" aria-label="Edit">✎</button>
+              <button class="icon" data-act="del" data-l="${l.id}" data-t="${t.id}" aria-label="Delete">✕</button></td></tr>`;
+        }).join("")}</tbody></table></div>
+      <div class="addrow"><button class="btn ghost" data-act="add" data-l="${l.id}">+ Add task</button></div>
+    </div>`).join("");
+}
+
+$("#listForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api("/api/lists", "POST", { title: $("#listTitle").value }); $("#listTitle").value = ""; $("#pageErr").textContent = ""; refresh(); }
+  catch (err) { $("#pageErr").textContent = err.message; }
+};
+
+$("#lists").onclick = async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const { act, l, t } = b.dataset;
+  try {
+    if (act === "delList" && confirm("Delete this list and all its tasks?")) { await api("/api/lists/" + l, "DELETE"); refresh(); }
+    if (act === "del" && confirm("Delete this task?")) { await api(`/api/lists/${l}/tasks/${t}`, "DELETE"); refresh(); }
+    if (act === "status") return openMenu(b, l, t);
+    if (act === "add") openDlg(l);
+    if (act === "edit") openDlg(l, lists.find((x) => x.id === l).tasks.find((x) => x.id === t));
+  } catch (err) { $("#pageErr").textContent = err.message; }
+};
+
+/* ---- status menu ---- */
+const OPTS = [["Done", "#00c875"], ["Stuck", "#df2f4a"], ["Working on it", "#fdab3d"], ["Not started", "#a1a7b3"]];
+function openMenu(btn, l, t) {
+  const m = $("#menu"), r = btn.getBoundingClientRect();
+  m.innerHTML = OPTS.map(([n, c]) => `<button style="background:${c}" data-s="${n}" role="menuitem">${n}</button>`).join("");
+  m.style.left = r.left + scrollX + "px"; m.style.top = r.bottom + scrollY + 4 + "px";
+  m.classList.remove("hidden");
+  m.onclick = async (e) => {
+    const s = e.target.dataset.s; if (!s) return;
+    m.classList.add("hidden");
+    try { await api(`/api/lists/${l}/tasks/${t}`, "PATCH", { status: s }); refresh(); }
+    catch (err) { $("#pageErr").textContent = err.message; }
+  };
+}
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-act=status]")) $("#menu").classList.add("hidden"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu").classList.add("hidden"); });
+
+/* ---- message saved after the task exists ---- */
+$("#lists").addEventListener("change", async (e) => {
+  if (!e.target.classList.contains("msgin")) return;
+  const { l, t } = e.target.dataset;
+  try {
+    const task = await api(`/api/lists/${l}/tasks/${t}`, "PATCH", { message: e.target.value });
+    lists.find((x) => x.id === l).tasks.find((x) => x.id === t).message = task.message;
+    $("#pageErr").textContent = "";
+  } catch (err) { $("#pageErr").textContent = err.message; }
+});
+
+function openDlg(listId, t) {
+  ctx = { listId, taskId: t?.id };
+  $("#dlgTitle").textContent = t ? "Edit task" : "Add task";
+  $("#tName").value = t?.name || "";
+  $("#tDue").value = t?.dueDate || today(); $("#tStart").value = t?.startDate || today();
+  $("#tEnd").value = t?.endDate || today(); $("#dlgErr").textContent = "";
+  $("#taskDlg").showModal();
+}
+$("#cancel").onclick = () => $("#taskDlg").close();
+$("#taskForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = { name: $("#tName").value, dueDate: $("#tDue").value,
+    startDate: $("#tStart").value, endDate: $("#tEnd").value };
+  try {
+    const url = `/api/lists/${ctx.listId}/tasks` + (ctx.taskId ? "/" + ctx.taskId : "");
+    await api(url, ctx.taskId ? "PUT" : "POST", body);
+    $("#taskDlg").close(); refresh();
+  } catch (err) { $("#dlgErr").textContent = err.message; }
+};
+
+if (token) start().catch(logout);
+</script>
+</body>
+</html>
